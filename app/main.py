@@ -57,6 +57,11 @@ async def health() -> dict:
 @app.post("/webhook/whatsapp")
 async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
     if payload.event != "message.received":
+        logger.info(
+            "Ignoring webhook event=%s client_phone=%s",
+            payload.event,
+            payload.client_phone,
+        )
         return {
             "success": True,
             "ignored": True,
@@ -65,6 +70,10 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
 
     text = payload.text.strip()
     if not text:
+        logger.info(
+            "Ignoring empty WhatsApp message client_phone=%s",
+            payload.client_phone,
+        )
         return {
             "success": True,
             "ignored": True,
@@ -72,6 +81,10 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
         }
 
     if await conversation_store.has_processed_message(payload.message_id):
+        logger.info(
+            "Ignoring duplicate WhatsApp message client_phone=%s",
+            payload.client_phone,
+        )
         return {
             "success": True,
             "ignored": True,
@@ -79,10 +92,16 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
         }
 
     try:
+        logger.info(
+            "Incoming WhatsApp webhook client_phone=%s",
+            payload.client_phone,
+        )
+
         conversation_id = await conversation_store.get_conversation_id(payload.chat_id)
         dify_result = await dify_client.generate_reply(
             chat_id=payload.chat_id,
             from_id=payload.from_id,
+            client_phone=payload.client_phone,
             text=text,
             conversation_id=conversation_id,
         )
@@ -93,6 +112,11 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
         answer = str(dify_result["answer"] or "").strip()
         if not answer:
             await conversation_store.mark_processed_message(payload.message_id)
+            logger.info(
+                "Dify returned empty answer client_phone=%s mode=%s",
+                payload.client_phone,
+                dify_result.get("mode"),
+            )
             return {
                 "success": True,
                 "ignored": True,
@@ -100,13 +124,22 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
                 "conversationId": dify_result["conversation_id"],
             }
 
-        send_result = await mini_green_client.send_message(chat_id=payload.chat_id, text=answer)
+        logger.info(
+            "Dify reply prepared client_phone=%s mode=%s",
+            payload.client_phone,
+            dify_result.get("mode"),
+        )
+
+        send_result = await mini_green_client.send_message(
+            chat_id=payload.chat_id,
+            text=answer,
+            client_phone=payload.client_phone,
+        )
         await conversation_store.mark_processed_message(payload.message_id)
 
         logger.info(
-            "Processed WhatsApp message chat_id=%s message_id=%s",
-            payload.chat_id,
-            payload.message_id,
+            "Processed WhatsApp message client_phone=%s",
+            payload.client_phone,
         )
 
         return {
@@ -117,5 +150,8 @@ async def whatsapp_webhook(payload: WhatsAppWebhookPayload) -> dict:
             "whatsAppMessageId": send_result.get("messageId"),
         }
     except Exception as error:
-        logger.exception("Failed to process WhatsApp webhook")
+        logger.exception(
+            "Failed to process WhatsApp webhook client_phone=%s",
+            payload.client_phone,
+        )
         raise HTTPException(status_code=500, detail=str(error)) from error

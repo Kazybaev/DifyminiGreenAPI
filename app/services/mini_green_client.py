@@ -11,7 +11,7 @@ class MiniGreenApiClient:
         self.timeout_seconds = timeout_seconds
         self.logger = logger
 
-    async def send_message(self, *, chat_id: str, text: str) -> dict:
+    async def send_message(self, *, chat_id: str, text: str, client_phone: str | None = None) -> dict:
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             response = await client.post(
                 f"{self.base_url}/api/send-message",
@@ -22,12 +22,16 @@ class MiniGreenApiClient:
             )
 
         if response.status_code >= 400:
-            response_text = response.text
             self.logger.error(
-                "Mini Green API send-message failed: status=%s body=%s",
+                "Mini Green API send-message failed: client_phone=%s status=%s",
+                client_phone,
                 response.status_code,
-                response_text,
             )
             raise RuntimeError(f"mini-green-api send-message failed with status {response.status_code}")
 
-        return response.json()
+        result = response.json()
+        self.logger.info(
+            "Sent WhatsApp reply via mini-green-api client_phone=%s",
+            client_phone,
+        )
+        return result

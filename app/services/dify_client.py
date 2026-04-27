@@ -168,6 +168,7 @@ class DifyClient:
         *,
         chat_id: str,
         from_id: str,
+        client_phone: str | None,
         text: str,
         conversation_id: str | None,
     ) -> dict:
@@ -194,9 +195,9 @@ class DifyClient:
             response = await self._request(method="POST", path="/chat-messages", json_payload=payload)
             if response.status_code >= 400:
                 self.logger.error(
-                    "Dify chat request failed: status=%s body=%s",
+                    "Dify chat request failed: client_phone=%s status=%s",
+                    client_phone,
                     response.status_code,
-                    response.text,
                 )
                 raise RuntimeError(f"Dify chat request failed with status {response.status_code}")
 
@@ -224,9 +225,9 @@ class DifyClient:
             response = await self._request(method="POST", path="/completion-messages", json_payload=payload)
             if response.status_code >= 400:
                 self.logger.error(
-                    "Dify completion request failed: status=%s body=%s",
+                    "Dify completion request failed: client_phone=%s status=%s",
+                    client_phone,
                     response.status_code,
-                    response.text,
                 )
                 raise RuntimeError(f"Dify completion request failed with status {response.status_code}")
 
@@ -254,9 +255,9 @@ class DifyClient:
             response = await self._request(method="POST", path="/workflows/run", json_payload=payload)
             if response.status_code >= 400:
                 self.logger.error(
-                    "Dify workflow request failed: status=%s body=%s",
+                    "Dify workflow request failed: client_phone=%s status=%s",
+                    client_phone,
                     response.status_code,
-                    response.text,
                 )
                 raise RuntimeError(f"Dify workflow request failed with status {response.status_code}")
 
